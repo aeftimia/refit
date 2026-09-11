@@ -13,7 +13,6 @@ import numpy as np
 
 from refit.optical_flow_pipeline import (
     calculate_flow,
-    flow_magnitudes,
     grayscale_frame,
     resize_frame,
     roi_values,
@@ -158,36 +157,27 @@ def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_
     for moment, gray, flow, divergence in observations:
         base = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
         left = cv2.resize(base, (640, 360))
-        display_flow = cv2.resize(flow, (640, 360))
-        magnitudes = flow_magnitudes(flow)
-        color_ceiling = max(np.percentile(roi_values(magnitudes), 95), 1e-5)
-        for y in range(18, 360, 30):
-            for x in range(18, 640, 30):
-                dx, dy = display_flow[y, x]
-                strength = min(np.hypot(dx, dy) / color_ceiling, 1)
-                color = tuple(int((1-strength)*a + strength*b) for a,b in zip(CYAN,ORANGE))
-                arrow(left, (x, y), (dx, dy), color, scale=7, thickness=2)
-        right_heat = signed_heatmap(divergence, ceiling)
-        right_heat = cv2.resize(right_heat, (640, 360))
-        right = cv2.addWeighted(cv2.resize(base, (640, 360)), .35, right_heat, .75, 0)
         sphere_arrows = spherical_arrow_field(flow)
         for y in range(18, 360, 30):
             for x in range(18, 640, 30):
                 vector = sphere_arrows[y, x]
-                arrow(right, (x, y), vector, WHITE, scale=7, thickness=4)
-                arrow(right, (x, y), vector, CYAN, scale=7, thickness=2)
+                arrow(left, (x, y), vector, WHITE, scale=7, thickness=4)
+                arrow(left, (x, y), vector, CYAN, scale=7, thickness=2)
+        right_heat = signed_heatmap(divergence, ceiling)
+        right_heat = cv2.resize(right_heat, (640, 360))
+        right = cv2.addWeighted(cv2.resize(base, (640, 360)), .35, right_heat, .75, 0)
         canvas = np.full((HEIGHT, WIDTH, 3), BG, np.uint8)
         canvas[115:475, :640] = left
         canvas[115:475, 640:] = right
-        text(canvas, "PIXEL MOTION (FLAT IMAGE)", (125, 78), .7, WHITE)
-        text(canvas, "SCENE EXPANSION (VIEWING SPHERE)", (700, 78), .7, WHITE)
+        text(canvas, "SPHERICAL PROJECTION (FLOW)", (105, 78), .7, WHITE)
+        text(canvas, "DIVERGENCE (SCENE EXPANSION)", (730, 78), .7, WHITE)
         cv2.line(canvas, (640, 105), (640, 490), (120,120,125), 2)
-        raw_value = float(np.median(roi_values(magnitudes)))
+        projected_value = float(np.median(roi_values(np.linalg.norm(sphere_arrows, axis=2))))
         sphere_value = float(np.median(roi_values(divergence)))
-        text(canvas, f"pixels move  {raw_value:5.2f} px/frame", (150, 530), .72, ORANGE)
+        text(canvas, f"projected motion  {projected_value:5.2f}/frame", (135, 530), .72, CYAN)
         text(canvas, f"spreading apart  {sphere_value:+.4f}/frame", (745, 530), .72, CYAN)
         text(canvas, "The bike is stopped, but the camera turns", (355, 608), .82, WHITE)
-        text(canvas, "Lots of pixel motion. Almost no scene expansion.", (325, 662), .72, MUTED)
+        text(canvas, "The arrows move together, so divergence stays near zero.", (285, 662), .72, MUTED)
         text(canvas, f"source  {int(moment//60):02}:{moment%60:04.1f}", (1030, 704), .48, MUTED, 1)
         out.write(canvas)
     out.release()
