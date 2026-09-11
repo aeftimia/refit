@@ -327,3 +327,21 @@ python experiments/imu_bivector_highlights.py VIDEO.mp4 [...] \
   --encoder copy \
   --output ~/Downloads/bivector-3d.mp4
 ```
+
+## Update explainer assets
+
+`make_update_demo.py` creates reusable 1280×720 video assets for explaining
+the spherical optical-flow and bivector-highlight updates. Its real-footage
+comparison defaults to video 01:44.5–01:56.5, where the bike is nearly stopped
+while camera rotation still produces substantial Farnebäck pixel motion.
+
+```bash
+python make_update_demo.py \
+  --video /path/to/VID_20260717_145537_012.mp4 \
+  --output-dir demo_exports
+```
+
+It writes a camera-rotation/viewing-sphere animation, a split screen of raw
+Farnebäck vectors versus spherical surface divergence, a turn-and-landing
+animation for `|v × a|`, and a silent 32-second combined rough cut. Generated
+videos are ignored by Git; the generator is version controlled.
