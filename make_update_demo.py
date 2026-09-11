@@ -13,6 +13,7 @@ import numpy as np
 
 from refit.optical_flow_pipeline import (
     calculate_flow,
+    flow_divergence,
     grayscale_frame,
     resize_frame,
     roi_values,
@@ -183,6 +184,54 @@ def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_
     out.release()
 
 
+def divergence_comparison(video: Path, path: Path, start=111.0, duration=17.0,
+                          sample_fps=10):
+    """Compare planar and spherical divergence with one shared color scale."""
+    cap = cv2.VideoCapture(str(video))
+    source_fps = cap.get(cv2.CAP_PROP_FPS)
+    observations = []
+    for moment in np.arange(start, start + duration, 1 / sample_fps):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, round(moment * source_fps))
+        ok, first = cap.read(); ok2, second = cap.read()
+        if not (ok and ok2):
+            break
+        first = grayscale_frame(resize_frame(first))
+        second = grayscale_frame(resize_frame(second))
+        flow = calculate_flow(first, second)
+        observations.append((moment, second, flow_divergence(flow),
+                             spherical_divergence(flow)))
+    cap.release()
+    if not observations:
+        raise RuntimeError(f"no frames read from {video}")
+    ceiling = max(np.percentile(np.abs(np.concatenate([
+        roi_values(values).ravel()
+        for item in observations for values in item[2:]
+    ])), 99), 1e-5)
+    out = writer(path, sample_fps)
+    for moment, gray, planar, spherical in observations:
+        base = cv2.resize(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), (640, 360))
+        panels = []
+        for values in (planar, spherical):
+            heat = cv2.resize(signed_heatmap(values, ceiling), (640, 360))
+            panels.append(cv2.addWeighted(base, .35, heat, .75, 0))
+        canvas = np.full((HEIGHT, WIDTH, 3), BG, np.uint8)
+        canvas[115:475, :640], canvas[115:475, 640:] = panels
+        text(canvas, "WITHOUT SPHERICAL PROJECTION", (105, 78), .68, WHITE)
+        text(canvas, "WITH SPHERICAL PROJECTION", (750, 78), .68, WHITE)
+        cv2.line(canvas, (640, 105), (640, 490), (120, 120, 125), 2)
+        planar_value = float(np.median(roi_values(planar)))
+        spherical_value = float(np.median(roi_values(spherical)))
+        text(canvas, f"divergence  {planar_value:+.4f}/frame", (155, 530), .72, CYAN)
+        text(canvas, f"divergence  {spherical_value:+.4f}/frame", (795, 530), .72, CYAN)
+        text(canvas, "The bike is stopped, but the camera turns", (355, 608), .82, WHITE)
+        text(canvas, "Same flow, same color scale — only the geometry changes.",
+             (265, 662), .72, MUTED)
+        text(canvas, f"source  {int(moment//60):02}:{moment%60:04.1f}",
+             (1030, 704), .48, MUTED, 1)
+        out.write(canvas)
+    out.release()
+
+
 def bivector_animation(path: Path, seconds=12):
     """Animate cross-product area for a fast turn and a vertical impact."""
     out = writer(path)
@@ -259,7 +308,14 @@ def main():
     parser.add_argument("--start",type=float,default=111.0)
     parser.add_argument("--duration",type=float,default=17.0)
     parser.add_argument("--output-dir",type=Path,default=Path("demo_exports"))
+    parser.add_argument("--divergence-only", action="store_true",
+                        help="export only planar vs spherical divergence")
     args=parser.parse_args(); out=args.output_dir
+    if args.divergence_only:
+        target = out/"log_scene_divergence_without_vs_with_spherical_720p.mp4"
+        divergence_comparison(args.video, target, start=args.start, duration=args.duration)
+        print(f"Wrote {target}")
+        return
     rotation=out/"01_spherical_rotation_720p.mp4"
     comparison=out/"02_log_hoist_flow_split_720p.mp4"
     bivector=out/"03_bivector_intensity_720p.mp4"
