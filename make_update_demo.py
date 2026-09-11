@@ -121,8 +121,9 @@ def insta360_overlay_mask(shape):
     mask = np.ones((height, width), dtype=bool)
     # Coordinates are fractions so the exclusions follow the analysis resize.
     exclusions = (
-        (.035, .33, .235, .72),  # speed, units, and surrounding decoration
+        (0.0, .30, .245, .72),   # speed, units, and surrounding decoration
         (.765, .31, 1.0, .72),   # heart rate, units, and radial decoration
+        (0.0, .68, .355, 1.0),   # trail trace and date/time graphics
     )
     for left, top, right, bottom in exclusions:
         mask[int(top * height):int(bottom * height),
