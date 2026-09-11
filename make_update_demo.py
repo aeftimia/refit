@@ -18,6 +18,7 @@ from refit.optical_flow_pipeline import (
     resize_frame,
     roi_values,
     spherical_divergence,
+    spherical_flow,
 )
 
 
@@ -114,6 +115,25 @@ def signed_heatmap(values, ceiling):
     return result
 
 
+def spherical_arrow_field(flow):
+    """Express tangent flow as longitude/latitude displacement for display."""
+    rays, tangent = spherical_flow(flow)
+    advanced = rays + tangent
+    advanced /= np.linalg.norm(advanced, axis=2, keepdims=True)
+    longitude = np.arctan2(rays[..., 0], rays[..., 2])
+    next_longitude = np.arctan2(advanced[..., 0], advanced[..., 2])
+    delta_longitude = np.angle(np.exp(1j * (next_longitude - longitude)))
+    delta_latitude = np.arcsin(np.clip(advanced[..., 1], -1, 1)) - np.arcsin(
+        np.clip(rays[..., 1], -1, 1)
+    )
+    horizontal_fov = np.deg2rad(120.0)
+    vertical_fov = 2 * np.arctan(np.tan(horizontal_fov / 2) * flow.shape[0] / flow.shape[1])
+    return np.dstack((
+        delta_longitude * flow.shape[1] / horizontal_fov,
+        delta_latitude * flow.shape[0] / vertical_fov,
+    )).astype(np.float32)
+
+
 def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_fps=10):
     """Render actual Farneback arrows beside spherical surface divergence."""
     cap = cv2.VideoCapture(str(video))
@@ -150,6 +170,12 @@ def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_
         right_heat = signed_heatmap(divergence, ceiling)
         right_heat = cv2.resize(right_heat, (640, 360))
         right = cv2.addWeighted(cv2.resize(base, (640, 360)), .35, right_heat, .75, 0)
+        sphere_arrows = spherical_arrow_field(flow)
+        for y in range(18, 360, 30):
+            for x in range(18, 640, 30):
+                vector = sphere_arrows[y, x]
+                arrow(right, (x, y), vector, WHITE, scale=7, thickness=4)
+                arrow(right, (x, y), vector, CYAN, scale=7, thickness=2)
         canvas = np.full((HEIGHT, WIDTH, 3), BG, np.uint8)
         canvas[115:475, :640] = left
         canvas[115:475, 640:] = right
