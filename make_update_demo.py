@@ -115,6 +115,26 @@ def signed_heatmap(values, ceiling):
     return result
 
 
+def insta360_overlay_mask(shape):
+    """Mask static Studio speed/heart-rate graphics, padded for flow support."""
+    height, width = shape[:2]
+    mask = np.ones((height, width), dtype=bool)
+    # Coordinates are fractions so the exclusions follow the analysis resize.
+    exclusions = (
+        (.035, .33, .235, .72),  # speed, units, and surrounding decoration
+        (.765, .31, 1.0, .72),   # heart rate, units, and radial decoration
+    )
+    for left, top, right, bottom in exclusions:
+        mask[int(top * height):int(bottom * height),
+             int(left * width):int(right * width)] = False
+    return mask
+
+
+def masked_roi_values(values, mask):
+    """Return ROI samples after removing known composited-overlay pixels."""
+    return roi_values(values)[roi_values(mask)]
+
+
 def spherical_arrow_field(flow):
     """Express tangent flow as longitude/latitude displacement for display."""
     rays, tangent = spherical_flow(flow)
@@ -151,8 +171,9 @@ def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_
         divergence = spherical_divergence(flow)
         observations.append((moment, second, flow, divergence))
     cap.release()
+    overlay_mask = insta360_overlay_mask(observations[0][3].shape)
     ceiling = max(np.percentile(np.abs(np.concatenate([
-        roi_values(item[3]).ravel() for item in observations
+        masked_roi_values(item[3], overlay_mask) for item in observations
     ])), 99), 1e-5)
     out = writer(path, sample_fps)
     for moment, gray, flow, divergence in observations:
@@ -164,9 +185,11 @@ def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_
                 vector = sphere_arrows[y, x]
                 arrow(left, (x, y), vector, WHITE, scale=7, thickness=4)
                 arrow(left, (x, y), vector, CYAN, scale=7, thickness=2)
-        right_heat = signed_heatmap(divergence, ceiling)
+        display_divergence = np.where(overlay_mask, divergence, 0)
+        right_heat = signed_heatmap(display_divergence, ceiling)
         right_heat = cv2.resize(right_heat, (640, 360))
-        right = cv2.addWeighted(cv2.resize(base, (640, 360)), .35, right_heat, .75, 0)
+        right_base = cv2.resize(base, (640, 360))
+        right = cv2.addWeighted(right_base, .35, right_heat, .75, 0)
         canvas = np.full((HEIGHT, WIDTH, 3), BG, np.uint8)
         canvas[115:475, :640] = left
         canvas[115:475, 640:] = right
@@ -174,7 +197,7 @@ def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_
         text(canvas, "DIVERGENCE (SCENE EXPANSION)", (730, 78), .7, WHITE)
         cv2.line(canvas, (640, 105), (640, 490), (120,120,125), 2)
         projected_value = float(np.median(roi_values(np.linalg.norm(sphere_arrows, axis=2))))
-        sphere_value = float(np.median(roi_values(divergence)))
+        sphere_value = float(np.median(masked_roi_values(divergence, overlay_mask)))
         text(canvas, f"projected motion  {projected_value:5.2f}/frame", (135, 530), .72, CYAN)
         text(canvas, f"spreading apart  {sphere_value:+.4f}/frame", (745, 530), .72, CYAN)
         text(canvas, "The bike is stopped, but the camera turns", (355, 608), .82, WHITE)
@@ -310,10 +333,17 @@ def main():
     parser.add_argument("--output-dir",type=Path,default=Path("demo_exports"))
     parser.add_argument("--divergence-only", action="store_true",
                         help="export only planar vs spherical divergence")
+    parser.add_argument("--flow-only", action="store_true",
+                        help="export only spherical arrows vs divergence")
     args=parser.parse_args(); out=args.output_dir
     if args.divergence_only:
         target = out/"log_scene_divergence_without_vs_with_spherical_720p.mp4"
         divergence_comparison(args.video, target, start=args.start, duration=args.duration)
+        print(f"Wrote {target}")
+        return
+    if args.flow_only:
+        target = out/"02_log_hoist_flow_split_720p.mp4"
+        flow_comparison(args.video, target, start=args.start, duration=args.duration)
         print(f"Wrote {target}")
         return
     rotation=out/"01_spherical_rotation_720p.mp4"
