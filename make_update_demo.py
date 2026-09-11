@@ -114,7 +114,7 @@ def signed_heatmap(values, ceiling):
     return result
 
 
-def flow_comparison(video: Path, path: Path, start=104.5, duration=12.0, sample_fps=10):
+def flow_comparison(video: Path, path: Path, start=111.0, duration=17.0, sample_fps=10):
     """Render actual Farneback arrows beside spherical surface divergence."""
     cap = cv2.VideoCapture(str(video))
     source_fps = cap.get(cv2.CAP_PROP_FPS)
@@ -240,13 +240,15 @@ def transcode_and_join(parts: list[Path], output: Path):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video",type=Path,required=True)
+    parser.add_argument("--start",type=float,default=111.0)
+    parser.add_argument("--duration",type=float,default=17.0)
     parser.add_argument("--output-dir",type=Path,default=Path("demo_exports"))
     args=parser.parse_args(); out=args.output_dir
     rotation=out/"01_spherical_rotation_720p.mp4"
     comparison=out/"02_log_hoist_flow_split_720p.mp4"
     bivector=out/"03_bivector_intensity_720p.mp4"
     rotation_animation(rotation)
-    flow_comparison(args.video,comparison)
+    flow_comparison(args.video,comparison,start=args.start,duration=args.duration)
     bivector_animation(bivector)
     transcode_and_join([rotation,comparison,bivector],out/"updates_demo_rough_cut_720p.mp4")
     for item in (rotation,comparison,bivector,out/"updates_demo_rough_cut_720p.mp4"):
