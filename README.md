@@ -213,6 +213,12 @@ monocular optical flow into independently calibrated ground-truth speed.
 
 ## Experimental highlight scoring
 
+The CLI defaults match the Frederick Watershed trip: a 2-minute total budget,
+20-second clips, at most 2 clips per source video, and strongest highlights
+first (`--order interesting`). These defaults apply to `refit-highlights` and
+`refit-highlight-experiment`. With one source, the default cap yields at most
+40 seconds; use `--max-clips-per-source 6` for a 2-minute single-video reel.
+
 `refit-highlights` compares three physically grounded rankings using aligned
 FIT sidecars. All outputs share the same motion analysis, candidate windows,
 overlap removal, and duration budget:

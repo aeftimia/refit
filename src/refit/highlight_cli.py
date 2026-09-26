@@ -188,12 +188,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fit-dir", type=Path, default=Path.cwd())
     parser.add_argument("--timezone", default="America/New_York")
     parser.add_argument("--recent-days", type=float)
-    parser.add_argument("--duration", type=duration_seconds, required=True)
-    parser.add_argument("--clip-duration", type=duration_seconds, default=10.0)
-    parser.add_argument("--max-clips-per-source", type=int)
+    parser.add_argument("--duration", type=duration_seconds, default=120.0,
+                        help="total highlight budget (default: 2m)")
+    parser.add_argument("--clip-duration", type=duration_seconds, default=20.0,
+                        help="length of each clip (default: 20s)")
+    parser.add_argument("--max-clips-per-source", type=int, default=2,
+                        help="clip limit per video (default: 2; use 6 for a single-video 2m reel)")
     parser.add_argument(
         "--order", choices=("chronological", "interesting"),
-        default="chronological",
+        default="interesting",
     )
     parser.add_argument("--output-prefix", type=Path, default=Path("highlights"))
     return parser

@@ -28,9 +28,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fit-dir", type=Path, required=True)
     parser.add_argument("--since", required=True, help="inclusive local recording date")
     parser.add_argument("--timezone", default="America/New_York")
-    parser.add_argument("--duration", type=duration_seconds, required=True)
-    parser.add_argument("--clip-duration", type=duration_seconds, default=10.0)
-    parser.add_argument("--max-clips-per-source", type=int)
+    parser.add_argument("--duration", type=duration_seconds, default=120.0)
+    parser.add_argument("--clip-duration", type=duration_seconds, default=20.0)
+    parser.add_argument("--max-clips-per-source", type=int, default=2)
     parser.add_argument(
         "--order", choices=("chronological", "interesting"), default="interesting",
     )
