@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -23,6 +24,19 @@ class MeanScalingTests(unittest.TestCase):
 
 
 class LinearClockCorrelationTests(unittest.TestCase):
+    def test_video_alignment_recovers_negative_clock_offset(self):
+        from refit.video_speed_fit import find_clock_offset
+
+        start = datetime(2026, 10, 2, tzinfo=timezone.utc)
+        times = np.arange(1.0, 301.0)
+        motion = np.random.default_rng(15).normal(size=len(times))
+        offset, score, _, _, at_limit = find_clock_offset(
+            start, times, motion, start.timestamp() + times - 14, motion,
+        )
+        self.assertAlmostEqual(offset, -14.0)
+        self.assertGreater(score, 0.99)
+        self.assertFalse(at_limit)
+
     def test_linear_correlation_retains_magnitude(self):
         self.assertGreater(
             linear_correlation([0, 0, 1, 1], [0, 0, 10, 10]),

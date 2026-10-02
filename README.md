@@ -86,7 +86,7 @@ correlation; Studio continues to display Garmin's speed scale.
 4. Take the spatial median from the fixed measurement ROI. On the normal
    640×360 analysis frame, this is `flow[72:306, 64:576]`: 512×234 samples.
    There is no temporal smoothing.
-5. Search only positive offsets from 0 to 45 s, retaining the interior offset
+5. Search offsets from −45 to +45 s, retaining the interior offset
    that maximizes linear correlation with Garmin `gps_metadata` speed. A
    boundary optimum is rejected rather than exported.
 

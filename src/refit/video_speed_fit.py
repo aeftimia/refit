@@ -241,7 +241,7 @@ def optical_motion(
     return np.array([x[0] for x in samples]), vals
 
 
-AUTO_OFFSET_MIN_SECONDS = 0.0
+AUTO_OFFSET_MIN_SECONDS = -45.0
 AUTO_OFFSET_MAX_SECONDS = 45.0
 
 
