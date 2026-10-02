@@ -22,6 +22,8 @@ def render_manifest(
         raise ValueError("manifest contains no clips")
     if encoder == "copy" and height is not None:
         raise ValueError("stream-copy rendering cannot resize video")
+    if height is None and encoder != "copy":
+        height = 720
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="refit-highlights-") as directory:
         temporary = Path(directory)
@@ -76,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("output", type=Path)
     parser.add_argument(
         "--height", type=int,
-        help="optional output height; by default preserve the source resolution",
+        help="output height (default: 720; --encoder copy preserves source resolution)",
     )
     parser.add_argument(
         "--encoder", default="libx264",

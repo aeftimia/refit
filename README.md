@@ -286,7 +286,7 @@ its analytic derivative provides longitudinal acceleration. Interest is sampled
 at 10 Hz, then each fixed-duration candidate receives the analytic time-average
 of its shape-preserving interest interpolant.
 
-Render a manifest at its original resolution and frame rate:
+Highlight exports default to 720p. Render a manifest at its original resolution and frame rate with stream copy:
 
 ```bash
 refit-render-highlights highlights_bivector.json bivector.mp4 --encoder copy
@@ -296,7 +296,7 @@ refit-render-highlights highlights_total.json total.mp4 --encoder copy
 Stream-copy rendering retains the source resolution, frame rate, codec, audio,
 and encoded pixels. Clip boundaries land on nearby source keyframes.
 
-For faster test exports, choose an encoder and output height instead:
+For a 720p export, use the default renderer; pass `--height` to override the output height:
 
 ```bash
 refit-render-highlights highlights_total.json preview.mp4 \
