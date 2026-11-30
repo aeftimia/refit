@@ -81,6 +81,19 @@ def flow_magnitude(previous, gray) -> float:
     ))))
 
 
+# Each worker runs a full-resolution FFmpeg decode (~0.5 GB for 5.7K Insta360 video);
+# more than four exhausted a 16 GB Mac on 2026-11-30.
+MAX_VIDEO_WORKERS = 4
+
+
+def video_worker_count() -> int:
+    """Concurrent decode/optical-flow workers, bounded by memory rather than cores."""
+    cores = os.cpu_count()
+    if cores is None:
+        raise RuntimeError("Cannot determine CPU count for video workers")
+    return min(MAX_VIDEO_WORKERS, cores)
+
+
 def optical_motion(
     video: str, sample_fps: float, flow_workers: int,
     parallel_decode=False,
@@ -160,31 +173,24 @@ def optical_motion(
             frames = np.frombuffer(result.stdout[:frame_bytes * 2], dtype=np.uint8)
             return index, frames.reshape(2, height, width)
 
-        decoded = [None] * sample_count
-        decoder_count = min(flow_workers, 16, sample_count)
-        with ThreadPoolExecutor(max_workers=decoder_count) as decoder_pool:
+        def sample_flow(index, sample_time):
+            # Decode and measure in one task so each worker holds one frame pair at a time.
+            _, frames = decode_pair(index, sample_time)
+            return flow_magnitude(frames[0], frames[1])
+
+        with ThreadPoolExecutor(max_workers=flow_workers) as executor:
             futures = [
-                decoder_pool.submit(decode_pair, i, float(sample_time))
+                executor.submit(sample_flow, i, float(sample_time))
                 for i, sample_time in enumerate(sample_times)
             ]
             for future in as_completed(futures):
-                index, frames = future.result()
-                decoded[index] = frames
+                future.result()
                 frame_no += 1
                 show_progress(force=True)
-
-        with ThreadPoolExecutor(max_workers=flow_workers) as executor:
-            for sample_time, frames in zip(sample_times, decoded):
-                previous = frames[0]
-                gray = frames[1]
-                t = float(sample_time) + 1 / fps
-                pending.append((t, executor.submit(flow_magnitude, previous, gray)))
-                if len(pending) >= flow_workers * 2:
-                    sample_t, future = pending.popleft()
-                    samples.append((sample_t, future.result()))
-            while pending:
-                sample_t, future = pending.popleft()
-                samples.append((sample_t, future.result()))
+            samples = [
+                (float(sample_time) + 1 / fps, future.result())
+                for sample_time, future in zip(sample_times, futures)
+            ]
         show_progress(force=True, complete=True)
     else:
         command = [
@@ -329,7 +335,7 @@ def align_video(
     motion_t = motion_v = None
     if clock_offset is None:
         motion_t, motion_v = optical_motion(
-            video, 1.0, min(16, os.cpu_count() or 1),
+            video, 1.0, video_worker_count(),
             parallel_decode=True,
         )
     if clock_offset is not None:
