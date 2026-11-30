@@ -219,13 +219,14 @@ first (`--order interesting`). These defaults apply to `refit-highlights` and
 `refit-highlight-experiment`. With one source, the default cap yields at most
 40 seconds; use `--max-clips-per-source 6` for a 2-minute single-video reel.
 
-`refit-highlights` compares three physically grounded rankings using aligned
+`refit-highlights` compares four physically grounded rankings using aligned
 FIT sidecars. All outputs share the same motion analysis, candidate windows,
 overlap removal, and duration budget:
 
 - `bivector` (the default score): `|velocity ∧ acceleration|`
 - `total`: `|velocity acceleration| = |velocity||acceleration|`
 - `lateral`: `|(velocity / |velocity|) ∧ acceleration|`, or lateral acceleration
+- `speed`: `|velocity|`, the aligned Garmin speed alone
 
 An exported video's FIT file may be named `<video-stem>_speed.fit`. When names
 differ, ReFit also matches files such as `VID_YYYYMMDD_HHMMSS_*_speed.fit` to the
@@ -251,8 +252,8 @@ refit-highlights /Volumes/Untitled/DCIM/Camera01 \
   --output-prefix ~/Downloads/highlights
 ```
 
-This writes `highlights_lateral.json`, `highlights_bivector.json`, and
-`highlights_total.json`. Each clip
+This writes `highlights_lateral.json`, `highlights_bivector.json`,
+`highlights_total.json`, and `highlights_speed.json`. Each clip
 also records both geometric components, making the selections directly
 comparable. The aligned Garmin speed samples are interpolated directly without
 a separate smoothing pass.

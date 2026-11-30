@@ -63,6 +63,9 @@ class GeometricMotionTests(unittest.TestCase):
             np.hypot(motion.scalar[1:-1], motion.bivector[1:-1]),
         )
         np.testing.assert_array_equal(motion.score("total"), motion.total)
+        np.testing.assert_allclose(
+            motion.score("speed"), np.linalg.norm(velocity, axis=1)
+        )
 
     def test_gps_track_uses_recorded_speed_magnitude(self):
         times = np.arange(5.0)
@@ -135,6 +138,7 @@ class HighlightComparisonTests(unittest.TestCase):
             self.assertEqual(outputs["bivector"].name, "highlights_bivector.json")
             self.assertEqual(outputs["lateral"].name, "highlights_lateral.json")
             self.assertEqual(outputs["total"].name, "highlights_total.json")
+            self.assertEqual(outputs["speed"].name, "highlights_speed.json")
             self.assertTrue(outputs["bivector"].is_file())
             self.assertTrue(outputs["lateral"].is_file())
             self.assertTrue(outputs["total"].is_file())

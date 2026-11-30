@@ -13,7 +13,13 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 
 from .speed_estimation import EARTH_RADIUS_METRES
 
-ScoreMode = Literal["lateral", "bivector", "bivector_3d", "total"]
+ScoreMode = Literal["lateral", "bivector", "bivector_3d", "total", "speed"]
+COMPARISON_DESCRIPTIONS: dict[ScoreMode, str] = {
+    "lateral": "unit-velocity bivector |(velocity / |velocity|) ∧ acceleration|",
+    "bivector": "absolute bivector part |velocity ∧ acceleration|",
+    "total": "geometric-product norm |velocity acceleration|",
+    "speed": "speed magnitude |velocity|",
+}
 DEFAULT_SCORE_MODE: ScoreMode = "bivector"
 
 
@@ -43,6 +49,8 @@ class GeometricMotion:
             return np.hypot(self.bivector, speed * self.vertical_acceleration)
         if mode == "total":
             return self.total
+        if mode == "speed":
+            return np.linalg.norm(self.velocity, axis=1)
         raise ValueError(f"unknown highlight score mode: {mode}")
 
 
@@ -353,7 +361,7 @@ def compare_highlight_modes(
             max_clips_per_source=max_clips_per_source,
             order=order,
         )
-        for mode in ("lateral", "bivector", "total")
+        for mode in COMPARISON_DESCRIPTIONS
     }
 
 
@@ -373,15 +381,10 @@ def comparison_manifests(
         max_clips_per_source=max_clips_per_source,
         order=order,
     )
-    descriptions = {
-        "lateral": "unit-velocity bivector |(velocity / |velocity|) ∧ acceleration|",
-        "bivector": "absolute bivector part |velocity ∧ acceleration|",
-        "total": "geometric-product norm |velocity acceleration|",
-    }
     return {
         mode: {
             "score_mode": mode,
-            "score_description": descriptions[mode],
+            "score_description": COMPARISON_DESCRIPTIONS[mode],
             "target_duration_seconds": float(target_duration),
             "selected_duration_seconds": sum(clip.duration for clip in clips),
             "clip_duration_seconds": float(clip_duration),
@@ -402,7 +405,7 @@ def write_comparison_manifests(
     max_clips_per_source: int | None = None,
     order: Literal["chronological", "interesting"] = "chronological",
 ) -> dict[ScoreMode, Path]:
-    """Write sibling ``_bivector.json`` and ``_total.json`` manifests."""
+    """Write one sibling ``_<mode>.json`` manifest per comparison score."""
     prefix = Path(output_prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
     manifests = comparison_manifests(

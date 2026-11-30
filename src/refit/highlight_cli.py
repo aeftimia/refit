@@ -182,7 +182,7 @@ def timeline_from_aligned_fit(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="refit-highlights",
-        description="Compare lateral, bivector, and total geometric highlight rankings.",
+        description="Compare lateral, bivector, total, and speed highlight rankings.",
     )
     parser.add_argument("sources", nargs="+", type=Path, help="MP4 files or directories")
     parser.add_argument("--fit-dir", type=Path, default=Path.cwd())

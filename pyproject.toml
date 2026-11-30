@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "refit-video"
-version = "0.1.1"
+version = "0.2.0"
 description = "Align Garmin FIT telemetry to action-camera video"
 readme = "README.md"
 requires-python = ">=3.10"
