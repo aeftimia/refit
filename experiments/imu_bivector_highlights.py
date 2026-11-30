@@ -7,27 +7,13 @@ import argparse
 from dataclasses import replace
 import json
 from pathlib import Path
-import re
 
-from refit.highlight_cli import build_timelines, discover_videos, duration_seconds, read_video_metadata
+from refit.highlight_cli import (
+    build_timelines, camera_proxy, discover_videos, duration_seconds, read_video_metadata,
+)
 from refit.highlight_render import render_manifest
 from refit.highlights import MotionTimeline, select_highlights
 from refit.insta360_imu import accelerometer_samples, vertical_acceleration_envelope
-
-
-def camera_proxy(video: Path, camera_dir: Path) -> Path:
-    metadata = read_video_metadata(video)
-    match = re.match(
-        r"(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})",
-        metadata["CreateDate"],
-    )
-    if not match:
-        raise ValueError(f"cannot derive camera timestamp for {video}")
-    stamp = "".join(match.groups()[:3]) + "_" + "".join(match.groups()[3:])
-    candidates = sorted(camera_dir.glob(f"LRV_{stamp}_*.lrv"))
-    if len(candidates) != 1:
-        raise FileNotFoundError(f"expected one camera proxy for {video.name}, found {len(candidates)}")
-    return candidates[0]
 
 
 def main() -> None:
@@ -49,7 +35,7 @@ def main() -> None:
     proxies = {}
     for timeline in timelines:
         video = Path(timeline.source)
-        proxy = camera_proxy(video, args.camera_dir.resolve())
+        proxy = camera_proxy(video, args.camera_dir.resolve(), read_video_metadata(video))
         imu_times, acceleration = accelerometer_samples(proxy)
         vertical = vertical_acceleration_envelope(
             imu_times, acceleration, timeline.motion.times

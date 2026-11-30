@@ -13,13 +13,16 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 
 from .speed_estimation import EARTH_RADIUS_METRES
 
-ScoreMode = Literal["lateral", "bivector", "bivector_3d", "total", "speed"]
+ScoreMode = Literal["lateral", "bivector", "bivector_3d", "total", "speed", "roughness"]
 COMPARISON_DESCRIPTIONS: dict[ScoreMode, str] = {
     "lateral": "unit-velocity bivector |(velocity / |velocity|) ∧ acceleration|",
     "bivector": "absolute bivector part |velocity ∧ acceleration|",
     "total": "geometric-product norm |velocity acceleration|",
     "speed": "speed magnitude |velocity|",
+    "roughness": "camera-IMU 5-40 Hz vibration RMS (m/s²) while moving",
 }
+# Roughness counts only above walking pace, so dismounts and carrying the bike never rank.
+MOVING_SPEED_MPS = 1.5
 DEFAULT_SCORE_MODE: ScoreMode = "bivector"
 
 
@@ -36,6 +39,7 @@ class GeometricMotion:
     lateral: np.ndarray
     total: np.ndarray
     vertical_acceleration: np.ndarray | None = None
+    roughness: np.ndarray | None = None
 
     def score(self, mode: ScoreMode = DEFAULT_SCORE_MODE) -> np.ndarray:
         if mode == "lateral":
@@ -51,6 +55,11 @@ class GeometricMotion:
             return self.total
         if mode == "speed":
             return np.linalg.norm(self.velocity, axis=1)
+        if mode == "roughness":
+            if self.roughness is None:
+                raise ValueError("roughness scoring requires camera IMU data")
+            moving = np.linalg.norm(self.velocity, axis=1) >= MOVING_SPEED_MPS
+            return np.where(moving, self.roughness, 0.0)
         raise ValueError(f"unknown highlight score mode: {mode}")
 
 
@@ -351,7 +360,11 @@ def compare_highlight_modes(
     max_clips_per_source: int | None = None,
     order: Literal["chronological", "interesting"] = "chronological",
 ) -> dict[ScoreMode, list[HighlightClip]]:
-    """Run both rankings through exactly the same selection machinery."""
+    """Run every available ranking through exactly the same selection machinery.
+
+    ``roughness`` is included only when every timeline carries camera IMU data.
+    """
+    with_imu = all(timeline.motion.roughness is not None for timeline in timelines)
     return {
         mode: select_highlights(
             timelines,
@@ -362,6 +375,7 @@ def compare_highlight_modes(
             order=order,
         )
         for mode in COMPARISON_DESCRIPTIONS
+        if mode != "roughness" or with_imu
     }
 
 

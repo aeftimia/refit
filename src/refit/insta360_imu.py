@@ -111,3 +111,38 @@ def vertical_acceleration_envelope(
     envelope = np.sqrt(np.convolve(squared, np.ones(width) / width, mode="valid"))
     return np.maximum(PchipInterpolator(reduced_times, envelope)(sample_times), 0)
 
+
+def vibration_rms(
+    times: np.ndarray,
+    acceleration_g: np.ndarray,
+    sample_times: np.ndarray,
+    *,
+    band_hz: tuple[float, float] = (5.0, 40.0),
+    window_seconds: float = 1.0,
+) -> np.ndarray:
+    """Terrain roughness: RMS of band-passed acceleration magnitude in m/s².
+
+    Rock gardens, roots and washouts shake the camera at 5-40 Hz; smooth trail
+    does not, regardless of speed or turning. The band-passed three-axis vector
+    is orientation-independent. Its magnitude is averaged over a centred window
+    and sampled at ``sample_times`` (video-relative seconds).
+    """
+    times = np.asarray(times, dtype=float)
+    rate = 1 / float(np.median(np.diff(times)))
+    if rate <= 2 * band_hz[1]:
+        raise ValueError(f"IMU rate {rate:.0f} Hz cannot resolve a {band_hz[1]} Hz band")
+    uniform = np.arange(times[0], times[-1], 1 / rate)
+    if len(uniform) < 3 * window_seconds * rate:
+        raise ValueError("accelerometer recording is too short")
+    resampled = np.column_stack([
+        np.interp(uniform, times, acceleration_g[:, axis]) for axis in range(3)
+    ])
+    band = sosfiltfilt(
+        butter(4, band_hz, btype="band", fs=rate, output="sos"), resampled, axis=0,
+    )
+    squared = np.sum(band * band, axis=1) * STANDARD_GRAVITY ** 2
+    width = max(1, round(window_seconds * rate))
+    padded = np.pad(squared, (width // 2, width - 1 - width // 2), mode="edge")
+    rms = np.sqrt(np.convolve(padded, np.ones(width) / width, mode="valid"))
+    return np.interp(sample_times, uniform, rms)
+

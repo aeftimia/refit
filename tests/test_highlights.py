@@ -14,7 +14,8 @@ from refit.highlights import (
     select_highlights,
     write_comparison_manifests,
 )
-from refit.highlight_cli import aligned_fit_path, discover_videos
+from refit.highlight_cli import aligned_fit_path, camera_proxy, discover_videos
+from refit.insta360_imu import STANDARD_GRAVITY, vibration_rms
 
 
 class GeometricMotionTests(unittest.TestCase):
@@ -212,6 +213,50 @@ class HighlightComparisonTests(unittest.TestCase):
                 aligned_fit_path(root / "boundary line 2.mp4", root, metadata),
                 expected,
             )
+
+    def test_utc_export_matches_local_camera_proxy(self):
+        # Studio exports store UTC; camera filenames use local time.
+        metadata = {"CreateDate": "2026:11:29 19:33:24+00:00", "Duration": 91}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = root / "LRV_20261129_143324_002.lrv"
+            expected.touch()
+            (root / "LRV_20261129_143539_003.lrv").touch()
+            self.assertEqual(
+                camera_proxy(root / "VID_20261129_143324_002.mp4", root, metadata),
+                expected,
+            )
+
+
+class RoughnessTests(unittest.TestCase):
+    def test_vibration_rms_keeps_band_and_rejects_slow_motion(self):
+        times = np.arange(0, 10, 0.001)
+        acceleration = np.zeros((len(times), 3))
+        acceleration[:, 2] = 1 + np.sin(2 * np.pi * 20 * times) + np.sin(2 * np.pi * 0.5 * times)
+        rms = vibration_rms(times, acceleration, np.array([5.0]))
+        np.testing.assert_allclose(rms, STANDARD_GRAVITY / np.sqrt(2), rtol=0.03)
+
+    def test_roughness_ignores_samples_below_moving_speed(self):
+        times = np.arange(4.0)
+        velocity = np.column_stack((np.array([0.5, 1.0, 3.0, 6.0]), np.zeros(4)))
+        motion = replace(geometric_motion(times, velocity), roughness=np.full(4, 8.0))
+        np.testing.assert_array_equal(motion.score("roughness"), [0, 0, 8, 8])
+
+    def test_roughness_ranking_only_with_imu(self):
+        times = np.arange(20.0)
+        velocity = np.column_stack((np.full(20, 4.0), np.sin(times)))
+        motion = geometric_motion(times, velocity)
+        without = compare_highlight_modes(
+            [MotionTimeline("ride.mp4", motion)], target_duration=5, clip_duration=5,
+        )
+        self.assertNotIn("roughness", without)
+        rough = np.where((times >= 12) & (times < 17), 9.0, 1.0)
+        with_imu = compare_highlight_modes(
+            [MotionTimeline("ride.mp4", replace(motion, roughness=rough))],
+            target_duration=5, clip_duration=5,
+        )
+        clip = with_imu["roughness"][0]
+        self.assertTrue(12 <= clip.peak < 17)
 
 
 if __name__ == "__main__":

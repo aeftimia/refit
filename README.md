@@ -219,7 +219,7 @@ first (`--order interesting`). These defaults apply to `refit-highlights` and
 `refit-highlight-experiment`. With one source, the default cap yields at most
 40 seconds; use `--max-clips-per-source 6` for a 2-minute single-video reel.
 
-`refit-highlights` compares four physically grounded rankings using aligned
+`refit-highlights` compares physically grounded rankings using aligned
 FIT sidecars. All outputs share the same motion analysis, candidate windows,
 overlap removal, and duration budget:
 
@@ -227,6 +227,21 @@ overlap removal, and duration budget:
 - `total`: `|velocity acceleration| = |velocity||acceleration|`
 - `lateral`: `|(velocity / |velocity|) ∧ acceleration|`, or lateral acceleration
 - `speed`: `|velocity|`, the aligned Garmin speed alone
+- `roughness` (needs `--camera-dir`): RMS of 5–40 Hz camera vibration from the
+  Insta360 accelerometer, counted only above 1.5 m/s. It finds rock gardens,
+  roots, and washouts rather than fast or turning trail.
+
+For `roughness`, pass the camera folder holding the `LRV_*.lrv` proxies, whose
+trailers carry the ~1 kHz IMU. Each video, including a Studio export, is matched
+to its proxy by recording time, and `highlights_roughness.json` is added:
+
+```bash
+refit-highlights ~/Movies/VID_20261129_*.mp4 \
+  --fit-dir synced_fits/2026-11-29 \
+  --camera-dir /Volumes/Untitled/DCIM/Camera01 \
+  --duration 1m --clip-duration 15s --max-clips-per-source 1 \
+  --output-prefix ~/Downloads/highlights
+```
 
 An exported video's FIT file may be named `<video-stem>_speed.fit`. When names
 differ, ReFit also matches files such as `VID_YYYYMMDD_HHMMSS_*_speed.fit` to the

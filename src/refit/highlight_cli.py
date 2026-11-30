@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import math
 import re
 import sys
@@ -20,6 +21,7 @@ from .highlights import (
     geometric_motion_from_gps,
     write_comparison_manifests,
 )
+from .insta360_imu import accelerometer_samples, vibration_rms
 from .video_speed_fit import video_window
 
 
@@ -67,21 +69,52 @@ def aligned_fit_path(
     direct = fit_dir / f"{video.stem}_speed.fit"
     if direct.is_file() or metadata is None:
         return direct
-    recorded_at = video_window(metadata)[0]
-    candidates = []
-    for candidate in fit_dir.glob("*_speed.fit"):
+    closest = closest_stamped_file(
+        fit_dir.glob("*_speed.fit"), video_window(metadata)[0],
+        timezone=timezone, tolerance_seconds=tolerance_seconds,
+    )
+    return direct if closest is None else closest
+
+
+def closest_stamped_file(
+    candidates,
+    recorded_at: datetime,
+    *,
+    timezone: str,
+    tolerance_seconds: float,
+) -> Path | None:
+    """Return the file whose local YYYYMMDD_HHMMSS filename stamp is nearest the recording start."""
+    matches = []
+    for candidate in candidates:
         match = re.search(r"(\d{8})_(\d{6})", candidate.name)
         if not match:
             continue
         local_start = datetime.strptime(
             "_".join(match.groups()), "%Y%m%d_%H%M%S"
         ).replace(tzinfo=ZoneInfo(timezone))
-        difference = abs((local_start - recorded_at).total_seconds())
-        candidates.append((difference, candidate))
-    if not candidates:
-        return direct
-    difference, closest = min(candidates, key=lambda item: item[0])
-    return closest if difference <= tolerance_seconds else direct
+        matches.append((abs((local_start - recorded_at).total_seconds()), candidate))
+    if not matches:
+        return None
+    difference, closest = min(matches, key=lambda item: item[0])
+    return closest if difference <= tolerance_seconds else None
+
+
+def camera_proxy(
+    video: Path,
+    camera_dir: Path,
+    metadata: dict,
+    *,
+    timezone: str = "America/New_York",
+    tolerance_seconds: float = 2.0,
+) -> Path:
+    """Find the camera's LRV proxy, which carries the IMU trailer, for a video or its export."""
+    proxy = closest_stamped_file(
+        camera_dir.glob("LRV_*.lrv"), video_window(metadata)[0],
+        timezone=timezone, tolerance_seconds=tolerance_seconds,
+    )
+    if proxy is None:
+        raise FileNotFoundError(f"no camera LRV proxy in {camera_dir} matches {video.name}")
+    return proxy
 
 
 def build_timelines(
@@ -90,8 +123,13 @@ def build_timelines(
     *,
     recorded_since: datetime | None = None,
     timezone: str = "America/New_York",
+    camera_dir: Path | None = None,
 ) -> list[MotionTimeline]:
-    """Load chronological timelines, optionally filtering by recording time."""
+    """Load chronological timelines, optionally filtering by recording time.
+
+    With ``camera_dir``, each timeline also carries terrain roughness from the
+    matching camera proxy's IMU, enabling the ``roughness`` score.
+    """
     pairs = []
     missing = []
     for video in videos:
@@ -112,12 +150,18 @@ def build_timelines(
     if not pairs:
         raise ValueError("no eligible recorded videos found")
     pairs.sort(key=lambda item: item[0])
-    return [
-        timeline_from_aligned_fit(
-            video, fit_path, metadata,
-        )
-        for _, video, fit_path, metadata in pairs
-    ]
+    timelines = []
+    for _, video, fit_path, metadata in pairs:
+        timeline = timeline_from_aligned_fit(video, fit_path, metadata)
+        if camera_dir is not None:
+            proxy = camera_proxy(video, camera_dir, metadata, timezone=timezone)
+            imu_times, acceleration = accelerometer_samples(proxy)
+            roughness = vibration_rms(imu_times, acceleration, timeline.motion.times)
+            timeline = MotionTimeline(
+                timeline.source, replace(timeline.motion, roughness=roughness),
+            )
+        timelines.append(timeline)
+    return timelines
 
 
 def timeline_from_aligned_fit(
@@ -182,10 +226,12 @@ def timeline_from_aligned_fit(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="refit-highlights",
-        description="Compare lateral, bivector, total, and speed highlight rankings.",
+        description="Compare lateral, bivector, total, speed, and (with --camera-dir) roughness highlight rankings.",
     )
     parser.add_argument("sources", nargs="+", type=Path, help="MP4 files or directories")
     parser.add_argument("--fit-dir", type=Path, default=Path.cwd())
+    parser.add_argument("--camera-dir", type=Path,
+                        help="camera folder with LRV proxies; adds the IMU roughness ranking")
     parser.add_argument("--timezone", default="America/New_York")
     parser.add_argument("--recent-days", type=float)
     parser.add_argument("--duration", type=duration_seconds, default=120.0,
@@ -207,7 +253,10 @@ def run(args: argparse.Namespace) -> dict:
     if not videos:
         raise ValueError("no eligible MP4 videos found")
     fit_dir = args.fit_dir.expanduser().resolve()
-    timelines = build_timelines(videos, fit_dir, timezone=args.timezone)
+    camera_dir = None if args.camera_dir is None else args.camera_dir.expanduser().resolve()
+    timelines = build_timelines(
+        videos, fit_dir, timezone=args.timezone, camera_dir=camera_dir,
+    )
     return write_comparison_manifests(
         args.output_prefix.expanduser().resolve(),
         timelines,
