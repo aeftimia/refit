@@ -156,7 +156,8 @@ Follow requested clip length/resolution/count. Use exact-frame encoding for fixe
 30-second clips; stream copy lands on nearby keyframes. Make YouTube Shorts true
 1080×1920 verticals by centre-cropping the sides; never letterbox, even though the
 crop drops the dashboard (confirmed November 30, 2026). Select windows with
-the ReFit highlight CLIs. A request to export
+the ReFit highlight CLIs, list them in the run's `clips.json`, and render both formats
+in parallel with `scripts/render_clips.py RUN`. A request to export
 Shorts is not an instruction to publish them.
 
 ## Publication and handoff
