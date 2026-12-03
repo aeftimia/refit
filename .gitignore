@@ -12,6 +12,13 @@ venv/
 validation-output/
 validation-data/
 highlight_exports/
+demo_exports/
+synced_fits/
+metadata/strava-links-*/
+
+# One-off scripts for past rides
+scripts/export_yellow_buck.py
+scripts/shorts_existing.py
 
 # Temporary files
 *.tmp
