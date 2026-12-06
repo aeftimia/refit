@@ -104,11 +104,8 @@ Garmin FIT by motion in parallel, export overlays through Insta360 Studio, splic
 the final videos in parallel, and upload them to YouTube in parallel with the
 conventions above. Confirmed December 3, 2026.
 
-For new-video batches, prioritize configuring the complete Insta360 export
-queue in the requested order first. Insta360 processes exports serially; start
-the queue so exports can run in the background while other preparation proceeds.
-As each export finishes, begin editing it immediately; as each edit finishes,
-begin uploading it immediately. Run edits and uploads in parallel as files become
-ready, overlapping all stages rather than waiting for a whole batch. Check disk
-capacity before starting additional jobs;
-remove only disposable generated intermediates when safe. Confirmed November 21, 2026.
+Align the clips in parallel. As each `_studio.fit` is ready, add that clip
+to the running Insta360 Studio export queue. Studio exports serially. As each
+overlay export finishes, start its edit and upload the verified final video to
+YouTube as soon as it is ready. Run independent edits and uploads in parallel.
+Check disk capacity before starting additional jobs.

@@ -27,7 +27,7 @@ not a camera filename or the execution host's date.
    `--recorded-timestamps` is an explicit fallback that records sync as unverified;
    use it only when the user accepts that limitation.
 4. In Studio, import that original and its `_studio.fit`; enable the four metrics
-   and Speed preset from `VIDEO_PREFERENCES.md`. Reopen the clip if switches stop
+   and Speed preset from `VIDEO_PREFERENCES.md`. Queue each clip as soon as its Studio FIT is ready. Reopen the clip if switches stop
    responding. A distinctly named FIT avoids Studio reusing an old imported copy.
 5. Verify moving telemetry in preview; export 4K at source fps to Movies or a
    staging folder. Keep the camera connected until all source-dependent work ends.
@@ -48,6 +48,8 @@ not a camera filename or the execution host's date.
    source, time interval, score, and render settings in a manifest. Render exact
    frame boundaries when duration must be 30 seconds; stream copy is approximate.
 8. Publish only the requested uploads, using the saved YouTube conventions.
+   Start each edit as its overlay export finishes and upload each verified final
+   video as it becomes ready. Run independent edits and uploads in parallel.
    Record returned URL, title, source, and actual processing/publication status.
    Match each MTB video/Short to the Strava ride by local recording date and
    trail/location evidence. Append the route link to the description, preserving
