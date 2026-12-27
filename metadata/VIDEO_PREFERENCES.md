@@ -87,7 +87,10 @@ That exception does not apply to Behive 047 or the connector 042.
 - Use the actual trail location when verified: Wilson Creek for the November 15
   ride, Kitsuma Peak Trailhead for Kitsuma. Do not guess a new trail's location.
 - Wait for upload completion and confirm 4K processing for full-length 4K rides.
-- Exporting Shorts does not itself authorize uploading them. The November 18
+- **Review Shorts locally before upload** (December 27, 2026). Give Alex links
+  to the rendered cuts and wait for his approval of the specific versions to
+  upload. Keep unapproved or revised cuts local, including during "do the usual".
+  Full rides still upload publicly as soon as they pass checks. The November 18
   request explicitly authorizes publishing the Sunday connector as
   **Unnamed off road to behive 2026-11-15**.
 
@@ -101,7 +104,7 @@ clips remain local exports.
 
 "Do the usual" means the full pipeline for every ride: align every clip to the
 Garmin FIT by motion in parallel, export overlays through Insta360 Studio, splice
-the final videos in parallel, and upload them to YouTube in parallel with the
+the full rides in parallel, and upload them to YouTube in parallel with the
 conventions above. Confirmed December 3, 2026.
 
 Align the clips in parallel. As each `_studio.fit` is ready, add that clip

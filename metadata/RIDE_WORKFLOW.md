@@ -47,7 +47,9 @@ not a camera filename or the execution host's date.
 7. Select highlights with the existing ReFit bivector implementation. Store exact
    source, time interval, score, and render settings in a manifest. Render exact
    frame boundaries when duration must be 30 seconds; stream copy is approximate.
-8. Publish only the requested uploads, using the saved YouTube conventions.
+8. Give Alex local links to the rendered Shorts for review. Wait for his approval
+   before uploading any Short, including a revised cut. Continue publishing full
+   rides independently using the saved YouTube conventions.
    Start each edit as its overlay export finishes and upload each verified final
    video as it becomes ready. Run independent edits and uploads in parallel.
    Record returned URL, title, source, and actual processing/publication status.

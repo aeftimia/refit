@@ -27,8 +27,8 @@ their offsets by hand as described under "Night rides", then continue as usual.
    Review footage and write the cut list while alignment and exports run.
 3. Splice each final video with `scripts/render_edit.py RUN TITLE`, one process
    per title in parallel, as soon as that title's exports are complete.
-4. Upload each video to YouTube with the saved conventions as soon as it is
-   rendered and checked, with uploads running in parallel.
+4. Upload checked full rides to YouTube in parallel using the saved conventions.
+   Hand off Shorts locally for Alex's review before any Shorts upload.
 
 Do not skip alignment or overlays to save time. Take trail names and spelling
 from the Strava ride's segments.
@@ -154,8 +154,9 @@ Follow requested clip length/resolution/count. Use exact-frame encoding for fixe
 1080×1920 verticals by centre-cropping the sides; never letterbox, even though the
 crop drops the dashboard (confirmed November 30, 2026). Select windows with
 the ReFit highlight CLIs, list them in the run's `clips.json`, and render both formats
-in parallel with `scripts/render_clips.py RUN`. A request to export
-Shorts is not an instruction to publish them.
+in parallel with `scripts/render_clips.py RUN`. Give Alex links to the local
+Shorts and wait for his approval of the specific cuts before uploading them.
+Keep revisions local for another review. Full ride uploads proceed independently.
 
 ## Publication and handoff
 
